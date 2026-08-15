@@ -319,11 +319,15 @@ async function flingTranscript(page: Page, deltaY: number): Promise<void> {
 }
 
 async function wheelToHistoryStart(page: Page): Promise<void> {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  // Auto-paging consumes wheel distance: every reach of the loaded window's
+  // top fetches the next older chunk and re-anchors the reader below it, so
+  // reaching the true top of a multi-page fixture means climbing each
+  // prepended page. The budget is generous; fixtures are finite.
+  for (let attempt = 0; attempt < 60; attempt += 1) {
     if ((await scrollGeometry(page)).scrollTop <= 1) break
     await wheelTranscript(page, -2_400)
   }
-  await expect.poll(async () => (await scrollGeometry(page)).scrollTop, { timeout: 10_000 })
+  await expect.poll(async () => (await scrollGeometry(page)).scrollTop, { timeout: 30_000 })
     .toBeLessThanOrEqual(1)
 }
 
@@ -423,18 +427,6 @@ async function expectMarkerAboveComposer(page: Page, marker: string): Promise<vo
   expect(geometry.rowBottom).toBeLessThanOrEqual(geometry.composerTop + GEOMETRY_TOLERANCE)
 }
 
-async function loadEarlierWithAnchor(page: Page): Promise<void> {
-  await wheelToHistoryStart(page)
-  const older = page.getByRole('button', { name: 'Load earlier', exact: true })
-  await older.waitFor({ timeout: 10_000 })
-  const anchor = await visibleFlowAnchor(page)
-  const before = await loadedFlowRows(page)
-  await older.click()
-  await expect.poll(() => loadedFlowRows(page), { timeout: 30_000 }).toBeGreaterThan(before)
-  await nextPaint(page)
-  await expectSameFlowTop(page, anchor)
-}
-
 async function fileExists(path: string): Promise<boolean> {
   try {
     await access(path)
@@ -500,10 +492,12 @@ describe('web e2e: long Chat scroll contract', () => {
         await composer.fill(LIVE_TEXT_PROMPT)
         await world.page.getByRole('button', { name: 'Send message', exact: true }).click()
         await world.page.getByText(LIVE_TEXT_FIRST, { exact: false }).last().waitFor({ timeout: 15_000 })
+        // Reaching the loaded window's top auto-pages: the older-history
+        // request fires here and is held by the route — the concurrent
+        // history/streaming arrival this scenario exercises.
         await wheelToHistoryStart(world.page)
-        const beforeRows = await loadedFlowRows(world.page)
-        await world.page.getByRole('button', { name: 'Load earlier', exact: true }).click()
         await expect.poll(() => held, { timeout: 10_000 }).toBe(true)
+        const beforeRows = await loadedFlowRows(world.page)
 
         await wheelTranscript(world.page, 420)
         const readerAnchor = await visibleFlowAnchor(world.page)
@@ -526,14 +520,11 @@ describe('web e2e: long Chat scroll contract', () => {
       await world.page.getByText(LIVE_TEXT_DONE, { exact: false }).last().waitFor({ timeout: 15_000 })
       await world.page.unroute('**/api/session.history')
 
-      let additionalPages = 0
-      while (additionalPages < 8) {
-        await wheelToHistoryStart(world.page)
-        if (await world.page.getByRole('button', { name: 'Load earlier', exact: true }).count() === 0) break
-        await loadEarlierWithAnchor(world.page)
-        additionalPages += 1
-      }
-      expect(additionalPages).toBeGreaterThan(0)
+      // Auto-paging: wheeling to the top of the window keeps fetching older
+      // chunks until the whole log is mounted — the button is gone because
+      // there is no page left to fetch.
+      await wheelToHistoryStart(world.page)
+      expect(await world.page.getByRole('button', { name: 'Load earlier', exact: true }).count()).toBe(0)
       // The whole log is loaded: turn 1's unique marker renders in the
       // transcript (scoped: the sidebar search row also carries it) and no
       // page remains.
@@ -648,8 +639,9 @@ describe('web e2e: long Chat scroll contract', () => {
         RESTORE_FIXTURE_A,
         RESTORE_FIXTURE_A.markers.assistant(RESTORE_FIXTURE_A.turns),
       )
-      await loadEarlierWithAnchor(world.page)
-      await loadEarlierWithAnchor(world.page)
+      // Auto-paging already climbed both pages on the way to the top; the
+      // position that must survive the tab/session round-trips is captured
+      // just below it.
       await wheelToHistoryStart(world.page)
       await wheelTranscript(world.page, 1_300)
       const sessionAnchor = await visibleFlowAnchor(world.page)
