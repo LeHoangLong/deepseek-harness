@@ -23,6 +23,10 @@ import css from './ChatView.module.css'
 
 const FOLLOW_THRESHOLD = 24
 
+/** Scroll distance from the loaded window's top that pages the next older
+ *  chunk in automatically (mirrors the follow threshold's generosity). */
+const OLDER_PAGE_EDGE = 48
+
 /** Active column host when present; otherwise the view-local scroller. */
 function scrollerOf(from: HTMLElement): HTMLElement {
   return (from.closest('[data-conversation-scroll]')) ?? from
@@ -285,6 +289,16 @@ export function ChatView({
     }
     atBottomRef.current = isAtBottom
     setAtBottom(isAtBottom)
+    // Auto-paging: a reader who scrolls to the top of the loaded window with
+    // more history available pages the next chunk in, instead of requiring the
+    // button — the same anchored prepend, so the row under the reader stays
+    // fixed. Guarded by reader attribution (a programmatic prepend must not
+    // re-trigger itself) and by the request flag; the button remains for
+    // keyboard/pointer users.
+    if (movedByReader && hasMore && !loadingOlder && el.scrollTop <= OLDER_PAGE_EDGE) {
+      loadOlderAnchored()
+      return
+    }
     const position = isAtBottom ? null : scrollPosition(local, el)
     if (isAtBottom) {
       anchorRef.current = null

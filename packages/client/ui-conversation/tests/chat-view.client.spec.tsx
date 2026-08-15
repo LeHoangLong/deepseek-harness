@@ -1230,6 +1230,45 @@ describe('ChatView', () => {
     expect(view.getByText('加载中…')).toBeTruthy()
   })
 
+  it('scrolling to the loaded window top pages older history in automatically', () => {
+    const h = makeHarness({ nodes: [user(9, 'first visible'), user(10, 'next visible')], hasMore: true })
+    const view = render(<h.ChatView {...h.props} />)
+    const scroller = view.container.querySelector('[class*="scroll"]') as HTMLDivElement
+    installScrollMetrics(scroller, 800, 200)
+    // Away from the top: ordinary scrolling never pages.
+    readerScroll(scroller, 100)
+    expect(h.loadOlder).not.toHaveBeenCalled()
+    // The reader reaches the loaded window's top with more history: page in.
+    readerScroll(scroller, 0)
+    expect(h.loadOlder).toHaveBeenCalledTimes(1)
+    // While a page is in flight, further top scrolls must not re-trigger.
+    act(() => { h.set({ loadingOlder: true }) })
+    readerScroll(scroller, 10)
+    expect(h.loadOlder).toHaveBeenCalledTimes(1)
+    // Settled with more history, a fresh top scroll pages again.
+    act(() => { h.set({ loadingOlder: false }) })
+    readerScroll(scroller, 4)
+    expect(h.loadOlder).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not auto-page without more history or without reader input', () => {
+    const h = makeHarness({ nodes: [user(9, 'only')], hasMore: false })
+    const view = render(<h.ChatView {...h.props} />)
+    const scroller = view.container.querySelector('[class*="scroll"]') as HTMLDivElement
+    installScrollMetrics(scroller, 800, 200)
+    readerScroll(scroller, 100)
+    readerScroll(scroller, 0)
+    expect(h.loadOlder).not.toHaveBeenCalled()
+    // A programmatic write to the top (no reader attribution) never pages.
+    const h2 = makeHarness({ nodes: [user(9, 'only')], hasMore: true })
+    const view2 = render(<h2.ChatView {...h2.props} />)
+    const scroller2 = view2.container.querySelector('[class*="scroll"]') as HTMLDivElement
+    installScrollMetrics(scroller2, 800, 200)
+    scroller2.scrollTop = 0
+    fireEvent.scroll(scroller2)
+    expect(h2.loadOlder).not.toHaveBeenCalled()
+  })
+
   it('shows open error and loading states', () => {
     const h = makeHarness({
       openState: 'error',
