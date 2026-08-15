@@ -140,33 +140,37 @@
 }
 
 /* The draft's scrollport, and the ONLY scrolling box in the composer: the
-   caret is the textarea's and every visible glyph is the backdrop's, so the two
-   layers stay together only by riding one offset the browser applies to both at
-   once. Scrolling one box and assigning the offset to the other cannot hold —
-   a wheel gesture is composited off the main thread, so the assignment lands
-   frames late and the words visibly trail the caret. The 14-line cap lives here
-   because this is the box the cap describes. */
+   caret and the visible glyphs are the textarea's, and the decoration layer
+   rides on top of it, so the two stay together only by riding one offset the
+   browser applies to both at once. Scrolling one box and assigning the offset
+   to the other cannot hold — a wheel gesture is composited off the main
+   thread, so the assignment lands frames late and the words visibly trail the
+   caret. The 14-line cap lives here because this is the box the cap
+   describes. */
 .scroll {
   max-height: var(--dsh-composer-text-max-height);
   overflow-y: auto;
 }
 
 /* Mirror-div auto-grow stack: the hidden mirror is in normal flow and sets the FULL draft
-   height (min 2 lines in hero); backdrop and textarea ride it absolutely, so both layers are
+   height (min 2 lines in hero); textarea and backdrop ride it absolutely, so both layers are
    as tall as the draft and the scrollport above shows a window onto them. Mirror and textarea
    MUST share font, line-height, padding and wrapping rules or heights diverge. */
 .grow {
   position: relative;
 }
 
-/* Decoration backdrop: same metrics as the textarea, transparent glyphs; only
-   the highlight backgrounds and the ghost hint show through the transparent
-   textarea background above it. */
+/* Decoration backdrop: same metrics as the textarea, transparent plain text;
+   the textarea BELOW it draws every glyph natively (a real text control cannot
+   lose its characters to a decoration-layer rendering failure), and this layer
+   paints only what the textarea cannot: chip cells, highlight ranges, and the
+   ghost hint — the plain draft text here exists solely to keep the decoration
+   offsets on the same wrapping grid. */
 .backdrop {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  color: var(--dsw-alias-label-primary);
+  color: transparent;
   pointer-events: none;
 }
 
@@ -213,7 +217,12 @@
   border: none;
   outline: none;
   background: transparent;
-  color: transparent;
+  /* The textarea is the glyph authority: its own text is the draft the user
+     reads, so a failure anywhere in the decoration layer above cannot take
+     the characters away. -webkit-text-fill-color repeats the fill for
+     engines/overrides that resolve it instead of `color`. */
+  color: var(--dsw-alias-label-primary);
+  -webkit-text-fill-color: var(--dsw-alias-label-primary);
   /* Business blue, not brand-primary: that token resolves to ink in this sheet. */
   caret-color: var(--dsw-alias-state-business-primary);
 }
@@ -253,15 +262,19 @@
      (768 against 776) — worth 2 to 5 wrapped lines on a long draft. */
 }
 
-/* figma 34:10434: #ADB2B8 light / #81858C dark — the caption pair exactly. */
+/* figma 34:10434: #ADB2B8 light / #81858C dark — the caption pair exactly.
+   text-fill-color repeats the fill so the placeholder keeps the caption
+   color despite the textarea's own text-fill-color above. */
 .input::placeholder {
   color: var(--dsw-alias-label-caption);
+  -webkit-text-fill-color: var(--dsw-alias-label-caption);
   user-select: none;
 }
 
 /* Running lock: grayed but the draft stays visible; the turn ending re-enables. */
 .input:disabled {
   color: var(--dsw-alias-label-tertiary);
+  -webkit-text-fill-color: var(--dsw-alias-label-tertiary);
   cursor: not-allowed;
 }
 

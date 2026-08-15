@@ -561,10 +561,11 @@ export function InputBar({
     ? null
     : <PermissionSelect key={sessionId} value={permissions} locked={locked} command={command} t={t} />
 
-  // Mirror-layer decorations: a visible backdrop with transparent text. The
-  // claim token highlights through behind the textarea glyphs; each U+FFFC
-  // placeholder renders as a chip (the textarea's own glyph is invisible, the
-  // backdrop chip supplies the visual); the claim hint is ghost text.
+  // Decoration layer over the textarea's own glyphs: the backdrop's plain text
+  // is transparent (the textarea draws every character natively), and only the
+  // decorations paint — the claim token highlight, each U+FFFC placeholder as
+  // a chip (the textarea's own placeholder glyph is a blank 4em cell), and the
+  // claim hint as ghost text.
   const deco = input === undefined ? INERT_DECORATIONS : deriveDecorations(input, lexicon)
   const backdrop: ReactNode[] = []
   {
@@ -688,14 +689,15 @@ export function InputBar({
         )}
         {/* One scrollport, two text layers. The hidden mirror renders draft+'\n' and stretches the
             stack to the draft's FULL height (counting rows by '\n' cannot see soft wraps); the
-            absolutely-positioned backdrop and textarea ride that height, and .scroll — capped at 14
-            lines in CSS — is the only thing that scrolls. The caret belongs to the textarea and the
-            glyphs to the backdrop, so they can only stay together by moving together: one scroll
-            offset the browser applies to both layers at once, never a JS mirror between two boxes,
+            absolutely-positioned textarea and backdrop ride that height, and .scroll — capped at 14
+            lines in CSS — is the only thing that scrolls. The caret AND the visible glyphs are the
+            textarea's own, so a native control always draws the characters even if the decoration
+            layer fails; the backdrop paints above it, transparent-text, carrying only what the
+            textarea cannot (chip cells, highlight ranges, ghost hint). One scroll offset the browser
+            applies to both layers at once keeps them together, never a JS mirror between two boxes,
             which a compositor-driven gesture outruns and leaves the words trailing the caret. */}
         <div ref={scrollRef} className={css.scroll} data-input-scroll>
           <div className={css.grow}>
-            <div aria-hidden className={css.backdrop} data-input-backdrop>{backdrop}</div>
             <textarea
               ref={inputRef}
               className={css.input}
@@ -726,6 +728,7 @@ export function InputBar({
               onCompositionStart={onCompositionStart}
               onCompositionEnd={onCompositionEnd}
             />
+            <div aria-hidden className={css.backdrop} data-input-backdrop>{backdrop}</div>
             <div ref={mirrorRef} aria-hidden className={css.mirror} data-input-mirror>{`${draft}\n`}</div>
           </div>
         </div>

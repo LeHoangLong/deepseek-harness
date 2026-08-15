@@ -68,14 +68,16 @@ export function ConversationRoot({
   // While a session is still replaying (loading + blank) the hero/docked
   // choice is unknowable — render the composer hidden instead of flashing
   // the centered hero and snapping to the docked bar (or vice versa).
-  // Exemption: a session the list summary already proves blank can only
-  // land on the hero, so hiding would blank the column for the whole
-  // history round-trip (the startup auto-selection flash) for nothing.
-  // The exemption is deliberately open-state-wide, not loading-only: a
-  // summary-blank session is the hero before its open starts (`cold`) and
-  // after one fails (`error`) for the same reason — there is no history.
+  // Exemptions — the summary has already proven the outcome, so hiding
+  // would only take the input away for the whole history round-trip:
+  //   - summary-proven blank can only land on the hero (the startup
+  //     auto-selection flash exemption, open-state-wide);
+  //   - summary-proven non-blank can only land docked — mirrored reasoning,
+  //     so the composer stays usable while a long history replays.
+  // Only a session the list has not summarized yet (no row, or the list
+  // still loading) keeps the conservative hide.
   const settling = sessionId !== undefined && composerPhase === 'blank' && openState === 'loading'
-    && summaryBlank !== true
+    && summaryBlank === undefined
   const hero = sessionId === undefined
     || (composerPhase === 'blank' && (openState === 'open' || summaryBlank === true))
   const zone: InputZone | undefined =

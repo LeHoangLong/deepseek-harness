@@ -382,13 +382,6 @@ describe('ConversationRoot resident composer', () => {
     expect(b.view.getByText('Selected Folder')).toBeTruthy()
   })
 
-  it('settling phase: a summary that does not prove the session blank hides the composer while it opens', () => {
-    const b = mount(conversationSnapshot({ composerPhase: 'blank', blank: true, openState: 'loading' }))
-    const root = b.view.container.querySelector('[data-phase]')
-    expect(root?.getAttribute('data-phase')).toBe('settling')
-    expect(b.view.queryByText('探索未至之境')).toBeNull()
-  })
-
   it('settling phase: a session the list has no row for settles conservatively', () => {
     const b = mount(
       conversationSnapshot({ composerPhase: 'blank', blank: true, openState: 'loading' }),
@@ -398,6 +391,16 @@ describe('ConversationRoot resident composer', () => {
     )
     const root = b.view.container.querySelector('[data-phase]')
     expect(root?.getAttribute('data-phase')).toBe('settling')
+  })
+
+  it('settling phase: a summary-proven non-blank session keeps the composer docked while it opens', () => {
+    // The summary proves the session lands docked, so the settling hide would
+    // only take the input away for the whole history round-trip — the same
+    // reasoning as the summary-proven blank exemption, mirrored.
+    const b = mount(conversationSnapshot({ composerPhase: 'blank', blank: true, openState: 'loading' }))
+    const root = b.view.container.querySelector('[data-phase]')
+    expect(root?.getAttribute('data-phase')).toBe('active')
+    expect(b.view.getByRole('textbox')).toBeTruthy()
   })
 
   it('startup auto-selection: a summary-proven blank session opens straight into the hero', () => {

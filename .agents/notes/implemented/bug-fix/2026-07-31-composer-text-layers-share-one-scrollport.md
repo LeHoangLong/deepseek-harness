@@ -6,7 +6,7 @@ English | [中文](2026-07-31-composer-text-layers-share-one-scrollport.zh.md)
 
 ## Problem
 
-The composer paints its text in two stacked layers ([InputBar](../../../../packages/client/ui-conversation/src/client/skeleton/InputBar.tsx)): the `<textarea>` owns the value, the selection, and the caret but renders its own glyphs `color: transparent`, and every visible character is painted by the `[data-input-backdrop]` div beneath it, which also carries the claim-token highlight, the chips, and the ghost hint. That split is what makes chips and highlights possible at all — a textarea cannot style a range of its own text. The draft box is capped at 14 lines, so past the cap something has to scroll.
+The composer paints its text in two stacked layers ([InputBar](../../../../packages/client/ui-conversation/src/client/skeleton/InputBar.tsx)): the `<textarea>` owns the value, the selection, and the caret, and — since [the glyph-authority flip](2026-08-15-composer-text-layer-and-replay-visibility.md) — the visible glyphs too; the `[data-input-backdrop]` div rides above it, its own text transparent, carrying only what a textarea cannot express: the claim-token highlight, the chips, and the ghost hint. That split is what makes chips and highlights possible at all — a textarea cannot style a range of its own text. The draft box is capped at 14 lines, so past the cap something has to scroll.
 
 Two layers with two scroll offsets fail in two stages, and this change is the second one.
 
@@ -50,7 +50,7 @@ Revealing the caret is the one thing that now depends on the browser rather than
 
 **Give the backdrop `overflow: auto` and let it scroll itself.** It would then have an offset of its own to keep in step, which is the same problem plus a second scrollbar painted over the input. The backdrop is a projection of the textarea, not an independently navigable surface.
 
-**Drop the backdrop and style the textarea's own text.** This removes the layer split and the whole class of desync with it. Rejected because it is not implementable: a textarea renders one uniform text run, so the claim-token highlight, the chips, and the ghost hint — the reasons the backdrop exists — have no way to be expressed. Losing them to fix scrolling trades a bounded defect for a feature deletion.
+**Drop the backdrop and style the textarea's own text.** This removes the layer split and the whole class of desync with it. Rejected because it is not implementable: a textarea renders one uniform text run, so the claim-token highlight, the chips, and the ghost hint — the reasons the backdrop exists — have no way to be expressed. Losing them to fix scrolling trades a bounded defect for a feature deletion. The plain-glyph half of this option was later adopted — the textarea now draws the readable text and the backdrop above it stays transparent-text, strictly decorative ([the glyph-authority flip](2026-08-15-composer-text-layer-and-replay-visibility.md)) — which does not return to two glyph layers: only the textarea's own text is visible, and the one-scrollport coupling described here is unchanged.
 
 **Render the draft in a `contenteditable` div.** One element, one offset, styleable ranges. Rejected as far out of proportion: `contenteditable` would put IME composition, undo/redo, selection semantics, and paste normalization back on us, all of which the textarea plus the input machine currently handle, and the machine already owns an undo log that assumes a textarea's value semantics.
 

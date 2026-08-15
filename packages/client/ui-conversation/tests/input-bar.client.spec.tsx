@@ -812,16 +812,24 @@ describe('running and lock semantics', () => {
     const { view, textarea } = bench({ draft: 'line\n'.repeat(40) })
     const scroll = view.container.querySelector<HTMLElement>('[data-input-scroll]')!
     const backdrop = view.container.querySelector<HTMLElement>('[data-input-backdrop]')!
-    // The caret is the textarea's and every visible glyph is the backdrop's, so
-    // one box has to carry both or an offset can exist in one and not the other.
-    // jsdom has no layout and loads no stylesheet — which box scrolls is the
-    // browser scenario's to assert; what is checkable here is that the
-    // scrollport element holds both layers.
+    // The caret AND the visible glyphs are the textarea's, with the decoration
+    // layer riding on top, so one box has to carry both or an offset can exist
+    // in one and not the other. jsdom has no layout and loads no stylesheet —
+    // which box scrolls is the browser scenario's to assert; what is checkable
+    // here is that the scrollport element holds both layers.
     expect(scroll.contains(textarea)).toBe(true)
     expect(scroll.contains(backdrop)).toBe(true)
     // The glyph layer carries the draft and nothing else — no height padding
     // to a second box's scroll extent.
     expect(backdrop.textContent).toBe('line\n'.repeat(40))
+    // Paint order: the textarea comes FIRST so the native control is the glyph
+    // authority and the decoration layer paints above it — a failure in the
+    // backdrop can never take the characters away (the whole point of the
+    // flip: the visible text is the textarea's own, the backdrop is additive).
+    const grow = scroll.firstElementChild
+    expect(grow?.children[0]).toBe(textarea)
+    expect(grow?.children[1]).toBe(backdrop)
+    expect(grow?.children[2]?.getAttribute('data-input-mirror')).toBe('true')
   })
 
   it('an edit the composer performs itself scrolls the caret back into view', async () => {

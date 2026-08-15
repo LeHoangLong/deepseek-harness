@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-08-15-composer-text-layer-and-replay-visibility.md
+2026-08-15-composer-text-layer-and-replay-visibility.md: f10e3b129b013f404a1c1b3b8104cfdad4d6a0b3
+2026-08-15-composer-text-layer-and-replay-visibility.zh.md: 5586534396bb09395fc9edb7f29d0297eda09ca2
